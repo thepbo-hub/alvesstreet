@@ -1,0 +1,6 @@
+{
+  "name": "ALVE'S STREET — Experiência 3D Interativa",
+  "description": "Apresentação interativa 2.5D em WebGL com mapa de profundidade, shaders GLSL e física de perspectiva para camiseta oversized de streetwear.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

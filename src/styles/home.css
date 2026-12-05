@@ -1,0 +1,25 @@
+/* Editorial Home & Hero Composition Styles */
+.hero-stage {
+  background-color: #080808;
+}
+
+.cursor-reveal-frame {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.editorial-image-stage {
+  position: relative;
+}
+
+.editorial-image-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(245, 245, 245, 0.03) 0%,
+    rgba(8, 8, 8, 0.34) 100%
+  );
+}

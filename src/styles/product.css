@@ -1,0 +1,9 @@
+/* Product Detail & Customizer Canvas Styles */
+.product-stage-surface {
+  position: relative;
+}
+
+.print-boundary-guide {
+  border: 1px dashed rgba(245, 245, 245, 0.34);
+  box-shadow: inset 0 0 0 1px rgba(8, 8, 8, 0.4);
+}
