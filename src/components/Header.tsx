@@ -55,24 +55,10 @@ export const Header: React.FC = () => {
         >
           <button
             type="button"
-            onClick={() => handleScrollLink('hero')}
-            className="shrink-0 whitespace-nowrap transition-colors hover:text-[#F5F5F5]"
-          >
-            Identidade
-          </button>
-          <button
-            type="button"
             onClick={() => handleScrollLink('colecao')}
             className="shrink-0 whitespace-nowrap transition-colors hover:text-[#F5F5F5]"
           >
             Produtos
-          </button>
-          <button
-            type="button"
-            onClick={() => handleScrollLink('colecao')}
-            className="shrink-0 whitespace-nowrap transition-colors hover:text-[#F5F5F5]"
-          >
-            Personalizar
           </button>
           <button
             type="button"
@@ -125,24 +111,10 @@ export const Header: React.FC = () => {
           <div className="flex flex-col gap-1">
             <button
               type="button"
-              onClick={() => handleScrollLink('hero')}
-              className="py-2.5 text-left text-sm font-medium text-[#F5F5F5]"
-            >
-              Identidade
-            </button>
-            <button
-              type="button"
               onClick={() => handleScrollLink('colecao')}
               className="py-2.5 text-left text-sm font-medium text-[#F5F5F5]"
             >
               Produtos
-            </button>
-            <button
-              type="button"
-              onClick={() => handleScrollLink('colecao')}
-              className="py-2.5 text-left text-sm font-medium text-[#F5F5F5]"
-            >
-              Personalizar estampa
             </button>
             <button
               type="button"
