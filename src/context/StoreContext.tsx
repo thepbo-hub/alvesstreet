@@ -98,16 +98,13 @@ interface StoreContextValue {
   customPrint: CustomPrintState | null;
   setCustomPrint: React.Dispatch<React.SetStateAction<CustomPrintState | null>>;
 
-  /** Locked color & confirmation flow */
-  pendingColorSwitch: PendingColorSwitch | null;
+  /** Direct color selection & catalog navigation */
   ensureColorLockedOnEntry: (productSlug: string) => Promise<void>;
   requestCatalogColorSelection: (
     productSlug: string,
     openCustomizer?: boolean
   ) => Promise<void>;
   requestReturnToCatalogToChangeColor: () => void;
-  cancelColorSwitch: () => void;
-  confirmColorSwitch: () => Promise<void>;
 
   /** Server-backed order & file operations */
   syncDraftFields: (patch: {
@@ -202,8 +199,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isSyncingOrder, setIsSyncingOrder] = useState(false);
 
   const [customPrint, setCustomPrint] = useState<CustomPrintState | null>(null);
-  const [pendingColorSwitch, setPendingColorSwitch] =
-    useState<PendingColorSwitch | null>(null);
 
   const [cartItems, setCartItems] = useState<CartItem[]>(loadStoredCart);
   const [cartOpen, setCartOpen] = useState(false);
@@ -256,144 +251,74 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [cartItems]);
 
-  const ensureColorLockedOnEntry = useCallback(
-    async (productSlug: string) => {
-      const current = activeDraftRef.current;
-      if (current && current.status === 'Em personalização') {
-        // Already locked to this slug -> nothing to override
-        if (current.productSlug === productSlug) return;
+  const ensureColorLockedOnEntry = useCallback(async (productSlug: string) => {
+    const current = activeDraftRef.current;
+    if (
+      current &&
+      current.status === 'Em personalização' &&
+      current.productSlug === productSlug
+    ) {
+      return;
+    }
 
-        // If user navigated via URL to another color while a locked color is active,
-        // keep the locked color enforced and redirect cleanly to the locked product!
-        navigate(`/produto/${current.productSlug}`, { replace: true });
-        return;
-      }
-
+    try {
+      const order = await upsertDraftOrder({
+        productId: productSlug,
+        forceNewSelection: true,
+      });
+      setActiveDraft(order);
+      setCustomPrint(hydrateCustomPrintFromOrder(order));
       try {
-        const order = await upsertDraftOrder({ productId: productSlug });
-        setActiveDraft(order);
-        setCustomPrint(hydrateCustomPrintFromOrder(order));
-        try {
-          localStorage.setItem(
-            LOCKED_SESSION_META_KEY,
-            JSON.stringify({ orderId: order.id, slug: order.productSlug })
-          );
-        } catch {
-          // Ignore storage error
-        }
-      } catch (err) {
-        if (err instanceof ColorLockedConflictError) {
-          setActiveDraft(err.activeDraft);
-          setCustomPrint(hydrateCustomPrintFromOrder(err.activeDraft));
-          navigate(`/produto/${err.activeDraft.productSlug}`, { replace: true });
-        }
+        localStorage.setItem(
+          LOCKED_SESSION_META_KEY,
+          JSON.stringify({ orderId: order.id, slug: order.productSlug })
+        );
+      } catch {
+        // Ignore storage error
       }
-    },
-    [navigate]
-  );
+    } catch {
+      // Non-fatal fallback
+    }
+  }, []);
 
   const requestCatalogColorSelection = useCallback(
     async (productSlug: string, openCustomizer = false) => {
       const suffix = openCustomizer ? '?personalizar=1' : '';
       const current = activeDraftRef.current;
 
-      if (current && current.status === 'Em personalização') {
-        if (current.productSlug === productSlug) {
-          setLastFinalized(null);
-          navigate(`/produto/${productSlug}${suffix}`);
-          return;
-        }
-
-        // Only allow color switch via explicit confirmation warning when another color is active
-        const targetProd = products.find((p) => p.slug === productSlug);
-        setPendingColorSwitch({
-          currentSlug: current.productSlug,
-          currentColorName: current.colorName,
-          currentFileName: current.file?.originalFilename ?? null,
-          targetSlug: productSlug,
-          targetColorName: targetProd?.colorName ?? productSlug,
-        });
+      if (
+        current &&
+        current.status === 'Em personalização' &&
+        current.productSlug === productSlug
+      ) {
+        setLastFinalized(null);
+        navigate(`/produto/${productSlug}${suffix}`);
         return;
       }
 
       setIsSyncingOrder(true);
       try {
-        const order = await upsertDraftOrder({ productId: productSlug });
+        const order = await upsertDraftOrder({
+          productId: productSlug,
+          forceNewSelection: true,
+        });
         setActiveDraft(order);
         setLastFinalized(null);
         setCustomPrint(hydrateCustomPrintFromOrder(order));
         navigate(`/produto/${productSlug}${suffix}`);
-      } catch (err) {
-        if (err instanceof ColorLockedConflictError) {
-          const targetProd = products.find((p) => p.slug === productSlug);
-          setPendingColorSwitch({
-            currentSlug: err.activeDraft.productSlug,
-            currentColorName: err.activeDraft.colorName,
-            currentFileName: err.activeDraft.file?.originalFilename ?? null,
-            targetSlug: productSlug,
-            targetColorName: targetProd?.colorName ?? productSlug,
-          });
-        }
       } finally {
         setIsSyncingOrder(false);
       }
     },
-    [navigate, products]
+    [navigate]
   );
 
   const requestReturnToCatalogToChangeColor = useCallback(() => {
-    const current = activeDraftRef.current;
-    if (!current || current.status !== 'Em personalização') {
-      navigate('/');
-      window.setTimeout(() => {
-        document.getElementById('colecao')?.scrollIntoView({ behavior: 'smooth' });
-      }, 120);
-      return;
-    }
-
-    setPendingColorSwitch({
-      currentSlug: current.productSlug,
-      currentColorName: current.colorName,
-      currentFileName: current.file?.originalFilename ?? null,
-      targetSlug: null,
-      targetColorName: null,
-    });
+    navigate('/');
+    window.setTimeout(() => {
+      document.getElementById('colecao')?.scrollIntoView({ behavior: 'smooth' });
+    }, 120);
   }, [navigate]);
-
-  const cancelColorSwitch = useCallback(() => {
-    setPendingColorSwitch(null);
-  }, []);
-
-  const confirmColorSwitch = useCallback(async () => {
-    const pending = pendingColorSwitch;
-    if (!pending) return;
-
-    if (!pending.targetSlug) {
-      // Customer chose to return to the catalog while keeping their awareness
-      setPendingColorSwitch(null);
-      navigate('/');
-      window.setTimeout(() => {
-        document.getElementById('colecao')?.scrollIntoView({ behavior: 'smooth' });
-      }, 120);
-      return;
-    }
-
-    setIsSyncingOrder(true);
-    try {
-      const nextOrder = await upsertDraftOrder({
-        productId: pending.targetSlug,
-        forceNewSelection: true,
-      });
-      setActiveDraft(nextOrder);
-      setLastFinalized(null);
-      setCustomPrint(null);
-      setPendingColorSwitch(null);
-      await refreshSessionOrders();
-      navigate(`/produto/${pending.targetSlug}`);
-    } finally {
-      setIsSyncingOrder(false);
-    }
-  }, [pendingColorSwitch, navigate, refreshSessionOrders]);
 
   const syncDraftFields = useCallback(
     async (patch: {
@@ -650,12 +575,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         isSyncingOrder,
         customPrint,
         setCustomPrint,
-        pendingColorSwitch,
         ensureColorLockedOnEntry,
         requestCatalogColorSelection,
         requestReturnToCatalogToChangeColor,
-        cancelColorSwitch,
-        confirmColorSwitch,
         syncDraftFields,
         uploadPrintFileToOrder,
         deletePrintFileFromOrder,

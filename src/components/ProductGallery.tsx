@@ -180,7 +180,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-[460px] flex-col gap-3 lg:max-w-none">
       <div
         ref={stageRef}
         data-lenis-prevent={zoomActive && pointerInsideStage ? 'true' : undefined}
@@ -188,7 +188,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
         onPointerEnter={() => setPointerInsideStage(true)}
         onPointerMove={handleStagePointerMove}
         onPointerLeave={handleStagePointerLeave}
-        className={`product-stage-surface relative aspect-[7/8] w-full overflow-hidden border bg-[#111111] transition-colors ${
+        className={`product-stage-surface relative aspect-[4/4.4] w-full overflow-hidden border bg-[#111111] transition-colors ${
           zoomActive
             ? 'cursor-zoom-out border-[#858585]'
             : 'cursor-zoom-in border-[#202020]'
@@ -223,7 +223,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
                   setIsolatedSrc(product.isolatedFallback);
                 }
               }}
-              className={`h-full w-full object-contain p-4 sm:p-8 ${
+              className={`h-full w-full object-contain p-4 sm:p-6 ${
                 viewMode === 'isolated'
                   ? 'relative opacity-100'
                   : 'pointer-events-none invisible absolute inset-0 opacity-0'
@@ -239,7 +239,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
                   setModelSrc(product.modelFallback);
                 }
               }}
-              className={`h-full w-full object-contain p-4 sm:p-8 ${
+              className={`h-full w-full object-contain p-4 sm:p-6 ${
                 viewMode === 'model'
                   ? 'relative opacity-100'
                   : 'pointer-events-none invisible absolute inset-0 opacity-0'
@@ -249,7 +249,7 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
         </div>
 
         {/* Zoom Mode indicator */}
-        <div className="pointer-events-none absolute top-4 left-4 z-20 flex items-center gap-2">
+        <div className="pointer-events-none absolute top-3 left-3 z-20 flex items-center gap-2">
           {zoomActive ? (
             <span className="inline-flex items-center gap-1.5 border border-[#858585] bg-[#080808]/95 px-2.5 py-1 text-[11px] font-medium text-[#F5F5F5]">
               <ZoomIn className="h-3.5 w-3.5" aria-hidden="true" />
@@ -273,17 +273,17 @@ export const ProductGallery: React.FC<ProductGalleryProps> = ({
           }}
           aria-pressed={zoomActive}
           aria-label={zoomActive ? 'Sair do modo de aproximação' : 'Ativar modo de aproximação'}
-          className="absolute top-4 right-4 z-20 inline-flex h-9 w-9 items-center justify-center border border-[#202020] bg-[#080808]/90 text-[#F5F5F5] transition-colors hover:border-[#858585] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5F5F5]"
+          className="absolute top-3 right-3 z-20 inline-flex h-8 w-8 items-center justify-center border border-[#202020] bg-[#080808]/90 text-[#F5F5F5] transition-colors hover:border-[#858585] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5F5F5]"
         >
           {zoomActive ? (
-            <Minimize2 className="h-4 w-4" aria-hidden="true" />
+            <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
           ) : (
-            <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
           )}
         </button>
 
         {/* Bottom-left View Mode Switcher */}
-        <div className="absolute bottom-4 left-4 z-20 flex items-center border border-[#202020] bg-[#080808]/95 p-1">
+        <div className="absolute bottom-3 left-3 z-20 flex items-center border border-[#202020] bg-[#080808]/95 p-1">
           <button
             type="button"
             onClick={(e) => {

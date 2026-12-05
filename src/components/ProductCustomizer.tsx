@@ -13,7 +13,7 @@ export const ProductCustomizer: React.FC<ProductCustomizerProps> = ({
   disabled = false,
 }) => {
   return (
-    <div className="border-t border-[#202020] pt-6">
+    <div className="border-t border-[#202020] pt-5">
       <div>
         <h2
           id="custom-print-question"
@@ -29,7 +29,7 @@ export const ProductCustomizer: React.FC<ProductCustomizerProps> = ({
       <div
         role="radiogroup"
         aria-labelledby="custom-print-question"
-        className="mt-4 grid grid-cols-2 gap-3"
+        className="mt-3 grid grid-cols-2 gap-3"
       >
         <button
           type="button"
@@ -37,7 +37,7 @@ export const ProductCustomizer: React.FC<ProductCustomizerProps> = ({
           aria-checked={!hasCustomization}
           disabled={disabled}
           onClick={() => onChangeCustomization(false)}
-          className={`flex min-h-[54px] flex-col items-start justify-center border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5F5F5] disabled:opacity-50 ${
+          className={`flex min-h-[48px] flex-col items-start justify-center border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5F5F5] disabled:opacity-50 ${
             !hasCustomization
               ? 'border-[#F5F5F5] bg-[#F5F5F5] text-[#080808]'
               : 'border-[#202020] bg-[#111111] text-[#F5F5F5] hover:border-[#858585]'
@@ -62,7 +62,7 @@ export const ProductCustomizer: React.FC<ProductCustomizerProps> = ({
           aria-checked={hasCustomization}
           disabled={disabled}
           onClick={() => onChangeCustomization(true)}
-          className={`flex min-h-[54px] flex-col items-start justify-center border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5F5F5] disabled:opacity-50 ${
+          className={`flex min-h-[48px] flex-col items-start justify-center border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5F5F5] disabled:opacity-50 ${
             hasCustomization
               ? 'border-[#F5F5F5] bg-[#F5F5F5] text-[#080808]'
               : 'border-[#202020] bg-[#111111] text-[#F5F5F5] hover:border-[#858585]'

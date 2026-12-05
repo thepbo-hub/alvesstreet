@@ -23,7 +23,7 @@ export const Hero: React.FC = () => {
       ref={heroRef}
       className="hero-stage relative border-b border-[#202020] bg-[#080808]"
     >
-      <div className="mx-auto grid max-w-[1440px] grid-cols-1 items-center gap-10 px-5 py-10 sm:px-8 sm:py-14 lg:min-h-[calc(100vh-68px)] lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:gap-12 lg:px-12 lg:py-12">
+      <div className="mx-auto grid max-w-[1220px] grid-cols-1 items-center gap-8 px-5 py-10 sm:px-8 sm:py-12 lg:min-h-[560px] lg:grid-cols-[minmax(0,0.94fr)_minmax(0,1.06fr)] lg:gap-10 lg:px-10 lg:py-12">
         {/* Editorial Copy Column */}
         <div className="order-2 flex flex-col items-start lg:order-1">
           <p
@@ -35,7 +35,7 @@ export const Hero: React.FC = () => {
 
           <h1
             data-hero-stagger
-            className="font-display mt-4 max-w-xl text-[clamp(3rem,6vw,5.25rem)] leading-[0.94] font-bold tracking-tight text-balance text-[#F5F5F5]"
+            className="font-display mt-4 max-w-xl text-[clamp(2.85rem,5.2vw,4.75rem)] leading-[0.94] font-bold tracking-tight text-balance text-[#F5F5F5]"
           >
             Use sua identidade.
           </h1>

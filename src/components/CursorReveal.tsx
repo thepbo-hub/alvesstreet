@@ -388,7 +388,7 @@ export const CursorReveal: React.FC = () => {
         onPointerLeave={() =>
           useFallback && setFallbackCursor((p) => ({ ...p, active: false }))
         }
-        className="relative aspect-[770/800] w-full max-w-[590px] select-none touch-none"
+        className="relative aspect-[770/800] w-full max-w-[500px] select-none touch-none"
       >
         <div
           ref={tiltFrameRef}

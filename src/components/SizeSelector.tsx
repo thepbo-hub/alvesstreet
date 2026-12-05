@@ -17,7 +17,7 @@ export const SizeSelector: React.FC<SizeSelectorProps> = ({
   onOpenSizeGuide,
 }) => {
   return (
-    <div className="border-t border-[#202020] pt-6">
+    <div className="border-t border-[#202020] pt-5">
       <div className="flex items-center justify-between gap-4">
         <span className="text-xs font-medium tracking-wide text-[#F5F5F5] uppercase">
           Tamanho {selectedSize ? `· ${selectedSize}` : '· Selecione'}
@@ -34,7 +34,7 @@ export const SizeSelector: React.FC<SizeSelectorProps> = ({
       <div
         role="radiogroup"
         aria-label="Selecionar tamanho da camiseta"
-        className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6"
+        className="mt-2.5 grid grid-cols-3 gap-2 sm:grid-cols-6"
       >
         {SIZE_ORDER.map((size) => {
           const isAvailable = availability[size];
@@ -49,7 +49,7 @@ export const SizeSelector: React.FC<SizeSelectorProps> = ({
               aria-disabled={!isAvailable}
               disabled={!isAvailable}
               onClick={() => isAvailable && onSelectSize(size)}
-              className={`min-h-[44px] border text-xs font-semibold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5F5F5] ${
+              className={`min-h-[40px] border text-xs font-semibold tracking-wide transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5F5F5] ${
                 !isAvailable
                   ? 'cursor-not-allowed border-[#191919] bg-[#0B0B0B] text-[#454545] line-through'
                   : isSelected
