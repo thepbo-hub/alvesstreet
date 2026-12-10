@@ -11,7 +11,7 @@ import { Accordion, STORE_FAQ_ITEMS } from '../components/Accordion';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/ToastProvider';
 import { runProductPageEntrance } from '../animations/gsapAnimations';
-import { isSafeHttpOrRelativeUrl, sanitizeCustomerNameInput } from '../utils/sanitize';
+import { sanitizeCustomerNameInput } from '../utils/sanitize';
 
 function createAttemptId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -33,6 +33,7 @@ export const ProductPage: React.FC = () => {
 
   const {
     products,
+    capabilities,
     activeDraft,
     lastFinalized,
     clearLastFinalized,
@@ -223,7 +224,7 @@ export const ProductPage: React.FC = () => {
     setIsFinalizing(true);
 
     try {
-      const result = await finalizeActiveOrder({
+      await finalizeActiveOrder({
         attemptId: attemptIdRef.current,
         customerName: sanitizeCustomerNameInput(customerName).trim(),
         selectedSize,
@@ -239,21 +240,6 @@ export const ProductPage: React.FC = () => {
       setCustomerName('');
       setHasCustomization(false);
       setLgpdConsent(false);
-
-      // Automatically open WhatsApp conversation with the complete pre-filled message
-      if (
-        !result.whatsappDispatch.sent &&
-        isSafeHttpOrRelativeUrl(result.whatsappDispatch.waLinkUrl)
-      ) {
-        const autoLink = document.createElement('a');
-        autoLink.href = result.whatsappDispatch.waLinkUrl;
-        autoLink.target = '_blank';
-        autoLink.rel = 'noopener noreferrer';
-        autoLink.style.display = 'none';
-        document.body.appendChild(autoLink);
-        autoLink.click();
-        document.body.removeChild(autoLink);
-      }
     } catch (err) {
       setValidationError(
         err instanceof Error
@@ -327,6 +313,7 @@ export const ProductPage: React.FC = () => {
                 order={showingFinalizedSummary.order}
                 dispatch={showingFinalizedSummary.whatsappDispatch}
                 deduplicated={showingFinalizedSummary.deduplicated}
+                fallbackLink={capabilities?.fallbackLink}
                 onStartNewOrder={() => {
                   clearLastFinalized();
                   navigate('/');

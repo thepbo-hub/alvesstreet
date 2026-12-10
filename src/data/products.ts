@@ -12,19 +12,19 @@ export interface BrandMediaAsset {
 export const BRAND_ASSETS: Record<'logoA' | 'logoB' | 'logoC', BrandMediaAsset> = {
   logoA: {
     id: 'logo-a',
-    primarySrc: 'https://i.postimg.cc/445mmmSd/Post-2-Lucas-(8).png',
+    primarySrc: '/assets/brand/logo-a.png',
     fallbackSrc: '/assets/brand/logo-a.png',
     alt: 'Monograma AS — Camada de fundo interativa',
   },
   logoB: {
     id: 'logo-b',
-    primarySrc: 'https://i.postimg.cc/J0V6vRXz/Post-2-Lucas-(10).png',
+    primarySrc: '/assets/brand/logo-b.png',
     fallbackSrc: '/assets/brand/logo-b.png',
     alt: 'Composição editorial Alve’s Street — Primeiro plano',
   },
   logoC: {
     id: 'logo-c',
-    primarySrc: 'https://i.postimg.cc/8kHjjj0C/Post-2-Lucas-(9).png',
+    primarySrc: '/assets/brand/logo-c.png',
     fallbackSrc: '/assets/brand/logo-c.png',
     alt: "Alve's Street",
   },
@@ -95,9 +95,9 @@ export const INITIAL_PRODUCTS: GarmentProduct[] = [
     description:
       'Camiseta confeccionada em Malha PV Premium com tratamento antipilling, gola canelada 2.1 e modelagem oversized com ombro caído.',
     modelImage: '/assets/products/modelo-branca.png',
-    modelFallback: 'https://i.postimg.cc/cLDRYFkk/Modelo-camisa-branca.png',
+    modelFallback: '/assets/products/modelo-branca.png',
     isolatedImage: '/assets/products/camisa-branca.png',
-    isolatedFallback: 'https://i.postimg.cc/t4r3PBvm/Camisa-branca.png',
+    isolatedFallback: '/assets/products/camisa-branca.png',
     sizeAvailability: { ...ALL_SIZES_AVAILABLE },
     specs: {
       fabricComposition: 'Malha PV Premium',
@@ -124,9 +124,9 @@ export const INITIAL_PRODUCTS: GarmentProduct[] = [
     description:
       'Camiseta confeccionada em Malha PV Premium com tratamento antipilling, gola canelada 2.1 e modelagem oversized com ombro caído.',
     modelImage: '/assets/products/modelo-marrom.png',
-    modelFallback: 'https://i.postimg.cc/9frGBysP/Modelo-camisa-marrom.png',
+    modelFallback: '/assets/products/modelo-marrom.png',
     isolatedImage: '/assets/products/camisa-marrom.png',
-    isolatedFallback: 'https://i.postimg.cc/TPprcnBJ/Camisa-marrom.png',
+    isolatedFallback: '/assets/products/camisa-marrom.png',
     sizeAvailability: { ...ALL_SIZES_AVAILABLE },
     specs: {
       fabricComposition: 'Malha PV Premium',
@@ -153,9 +153,9 @@ export const INITIAL_PRODUCTS: GarmentProduct[] = [
     description:
       'Camiseta confeccionada em Malha PV Premium com tratamento antipilling, gola canelada 2.1 e modelagem oversized com ombro caído.',
     modelImage: '/assets/products/modelo-preta.png',
-    modelFallback: 'https://i.postimg.cc/L8ytfxQC/Modelo-camisa-preta.png',
+    modelFallback: '/assets/products/modelo-preta.png',
     isolatedImage: '/assets/products/camisa-preta.png',
-    isolatedFallback: 'https://i.postimg.cc/CKzj4b9H/Camisa-preta.png',
+    isolatedFallback: '/assets/products/camisa-preta.png',
     sizeAvailability: { ...ALL_SIZES_AVAILABLE },
     specs: {
       fabricComposition: 'Malha PV Premium',

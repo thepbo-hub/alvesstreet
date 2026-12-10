@@ -99,16 +99,12 @@ export const PrivacyPolicyPage: React.FC = () => (
           processamento das requisições HTTP e entrega dos arquivos do site com criptografia HTTPS.
         </li>
         <li>
-          <strong className="text-[#F5F5F5]">WhatsApp / Meta (WhatsApp Web e WhatsApp Business Cloud API, quando habilitada):</strong>{' '}
-          encaminhamento dos dados do pedido e atendimento comercial direto ao cliente.
+          <strong className="text-[#F5F5F5]">WhatsApp pessoal da loja (wa.link/iyy808):</strong>{' '}
+          encaminhamento dos dados do pedido e atendimento comercial direto ao cliente via compartilhamento nativo do navegador ou link direto.
         </li>
         <li>
-          <strong className="text-[#F5F5F5]">Postimg (i.postimg.cc):</strong>{' '}
-          utilizado apenas como repositório alternativo (fallback) de imagens editoriais do catálogo caso os arquivos locais não estejam acessíveis.
-        </li>
-        <li>
-          <strong className="text-[#F5F5F5]">Fontes tipográficas:</strong>{' '}
-          hospedadas localmente no próprio pacote do site, sem envio de endereço IP ao Google Fonts.
+          <strong className="text-[#F5F5F5]">Imagens e fontes tipográficas:</strong>{' '}
+          hospedadas localmente no próprio pacote do site, sem dependência de servidores externos de imagens ou envio de endereço IP ao Google Fonts.
         </li>
       </ul>
     </section>

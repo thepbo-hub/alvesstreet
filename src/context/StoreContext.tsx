@@ -491,13 +491,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({
         order,
         deduplicated: true,
         whatsappDispatch: {
-          sent: order.status === 'Enviado para atendimento',
-          mode:
-            order.whatsappMode === 'cloud_api' ? 'cloud_api' : 'wa_link_fallback',
+          sent: false,
+          mode: 'personal_link',
           messageText: order.whatsappMessageText,
           waLinkUrl: order.waLinkUrl,
-          mediaId: order.whatsappMediaId,
-          messageId: order.whatsappMessageId,
           errorMessage: null,
         },
       });

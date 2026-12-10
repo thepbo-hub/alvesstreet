@@ -24,6 +24,7 @@ import {
 } from './server/db.ts';
 import {
   createSignedFileToken,
+  deleteOrderFromSupabase,
   deleteStoredFile,
   detectImageFromBuffer,
   getRetentionDays,
@@ -33,8 +34,10 @@ import {
   sanitizeFilename,
   saveOriginalPrintFile,
   savePreviewMockupPng,
+  syncOrderToSupabase,
   verifySignedFileToken,
 } from './server/storage.ts';
+import { validateEnvironment } from './server/env.ts';
 import {
   buildWhatsAppDirectUrl,
   buildWhatsAppOrderMessage,
@@ -180,12 +183,8 @@ function serializeOrder(order: OrderRow) {
   }
 
   const messageText =
-    order.whatsapp_message_text ||
-    buildWhatsAppOrderMessage(
-      order,
-      Boolean(order.whatsapp_mode === 'cloud_api' && order.whatsapp_media_id)
-    );
-  const waLinkUrl = buildWhatsAppDirectUrl(messageText);
+    order.whatsapp_message_text || buildWhatsAppOrderMessage(order);
+  const waLinkUrl = buildWhatsAppDirectUrl();
 
   return {
     id: order.id,
@@ -206,9 +205,7 @@ function serializeOrder(order: OrderRow) {
     lgpdConsentAt: order.lgpd_consent_at,
     status: order.status,
     printTransform,
-    whatsappMode: order.whatsapp_mode,
-    whatsappMessageId: order.whatsapp_message_id,
-    whatsappMediaId: order.whatsapp_media_id,
+    whatsappMode: order.whatsapp_mode || 'personal_link',
     whatsappMessageText: messageText,
     waLinkUrl,
     originalViewUrl,
@@ -302,7 +299,7 @@ async function createApp() {
   app.get('/api/config/capabilities', (_req: Request, res: Response) => {
     const waStatus = getWhatsAppConfigStatus();
     res.json({
-      whatsappApiConfigured: waStatus.configured,
+      whatsappMode: waStatus.mode,
       fallbackLink: waStatus.fallbackLink,
       storageProvider: isSupabaseConfigured()
         ? 'supabase_private'
@@ -587,6 +584,7 @@ async function createApp() {
 
     db.prepare('DELETE FROM order_events WHERE order_id = ?').run(order.id);
     db.prepare('DELETE FROM orders WHERE id = ?').run(order.id);
+    await deleteOrderFromSupabase(order.id);
 
     res.json({ deleted: true, orderId: order.id });
   });
@@ -870,12 +868,10 @@ async function createApp() {
         deduplicated: true,
         order: serializeOrder(existingByAttempt),
         whatsappDispatch: {
-          sent: existingByAttempt.status === 'Enviado para atendimento',
-          mode: existingByAttempt.whatsapp_mode || 'wa_link_fallback',
+          sent: false,
+          mode: 'personal_link',
           messageText: existingByAttempt.whatsapp_message_text || '',
           waLinkUrl: serializeOrder(existingByAttempt).waLinkUrl,
-          mediaId: existingByAttempt.whatsapp_media_id,
-          messageId: existingByAttempt.whatsapp_message_id,
           errorMessage: null,
         },
       });
@@ -891,12 +887,10 @@ async function createApp() {
         deduplicated: true,
         order: serializeOrder(order),
         whatsappDispatch: {
-          sent: true,
-          mode: order.whatsapp_mode || 'cloud_api',
+          sent: false,
+          mode: 'personal_link',
           messageText: order.whatsapp_message_text || '',
           waLinkUrl: serializeOrder(order).waLinkUrl,
-          mediaId: order.whatsapp_media_id,
-          messageId: order.whatsapp_message_id,
           errorMessage: null,
         },
       });
@@ -996,39 +990,19 @@ async function createApp() {
 
     const updatedOrder = getOrderById(order.id)!;
 
-    // Optional original file buffer if legacy record has one
-    let originalBuffer: Buffer | null = null;
-    let originalMime: string | null = null;
-    let originalName: string | null = null;
-
-    if (hasCustom && updatedOrder.original_file_id) {
-      const fileRow = getFileById(updatedOrder.original_file_id);
-      if (fileRow && !fileRow.deleted_at) {
-        originalBuffer = readPrivateFileBuffer(fileRow.storage_key);
-        originalMime = fileRow.mime_type;
-        originalName = fileRow.original_filename;
-      }
-    }
-
     const dispatch = await dispatchOrderToWhatsApp({
       order: updatedOrder,
-      originalFileBuffer: originalBuffer,
-      originalMimeType: originalMime,
-      originalFileName: originalName,
     });
 
-    const nextStatus =
-      dispatch.mode === 'cloud_api' && dispatch.sent
-        ? 'Enviado para atendimento'
-        : 'Aguardando finalização';
+    const nextStatus = 'Aguardando finalização';
 
     db.prepare(
       `UPDATE orders
        SET status = ?,
            whatsapp_mode = ?,
-           whatsapp_message_id = ?,
-           whatsapp_media_id = ?,
-           whatsapp_api_response = ?,
+           whatsapp_message_id = NULL,
+           whatsapp_media_id = NULL,
+           whatsapp_api_response = NULL,
            whatsapp_message_text = ?,
            finalized_at = ?,
            updated_at = ?
@@ -1036,9 +1010,6 @@ async function createApp() {
     ).run(
       nextStatus,
       dispatch.mode,
-      dispatch.messageId,
-      dispatch.mediaId,
-      dispatch.apiResponse ? JSON.stringify(dispatch.apiResponse) : null,
       dispatch.messageText,
       nowIso,
       nowIso,
@@ -1046,6 +1017,7 @@ async function createApp() {
     );
 
     const finalOrder = getOrderById(order.id)!;
+    await syncOrderToSupabase(finalOrder);
     const serializedFinalOrder = serializeOrder(finalOrder);
 
     // Once finalized, permanently remove everything tied to this order from storage and database
@@ -1061,6 +1033,7 @@ async function createApp() {
     }
     db.prepare('DELETE FROM order_events WHERE order_id = ?').run(order.id);
     db.prepare('DELETE FROM orders WHERE id = ?').run(order.id);
+    await deleteOrderFromSupabase(order.id);
 
     res.json({
       deduplicated: false,
@@ -1211,7 +1184,23 @@ export default {};
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`ALVE'S STREET server listening on http://0.0.0.0:${PORT}`);
+    const envReport = validateEnvironment();
+    console.log(
+      `ALVE'S STREET server listening on http://0.0.0.0:${PORT} | WhatsApp: personal_link | Storage: ${
+        envReport.supabaseConfigured ? 'supabase_private' : 'local_private'
+      }`
+    );
+    if (envReport.supabaseInvalidSecretPrefix) {
+      console.warn(
+        '[env] SUPABASE_SECRET_KEY inválida: a chave secreta deve iniciar com "sb_secret_". Usando fallback local.'
+      );
+    } else if (envReport.supabasePartial) {
+      console.warn(
+        `[env] Configuração parcial do Supabase detectada (${envReport.supabaseMissingVars.join(
+          ', '
+        )} ausente). Usando armazenamento local.`
+      );
+    }
   });
 }
 

@@ -5,9 +5,10 @@ import {
   type SizeCode,
 } from '../data/products';
 
+import { DEFAULT_WHATSAPP_LINK } from '../utils/whatsappShare';
+
 const SESSION_KEY = 'alves_street_session_id_v1';
 const STATIC_DRAFT_KEY = 'alves_street_static_draft_v1';
-const STORE_WHATSAPP_PHONE = '5521992530940';
 
 export function getOrCreateSessionId(): string {
   try {
@@ -72,8 +73,6 @@ export interface ServerOrder {
   status: ServerOrderStatus;
   printTransform: ServerPrintTransform | null;
   whatsappMode: string | null;
-  whatsappMessageId: string | null;
-  whatsappMediaId: string | null;
   whatsappMessageText: string;
   waLinkUrl: string;
   originalViewUrl: string | null;
@@ -86,7 +85,7 @@ export interface ServerOrder {
 }
 
 export interface ServerCapabilities {
-  whatsappApiConfigured: boolean;
+  whatsappMode: 'personal_link';
   fallbackLink: string;
   storageProvider: 'local_private' | 'supabase_private';
   retentionDays: number;
@@ -95,11 +94,9 @@ export interface ServerCapabilities {
 
 export interface WhatsAppDispatchResult {
   sent: boolean;
-  mode: 'cloud_api' | 'wa_link_fallback';
+  mode: 'personal_link';
   messageText: string;
   waLinkUrl: string;
-  mediaId: string | null;
-  messageId: string | null;
   errorMessage: string | null;
 }
 
@@ -137,7 +134,7 @@ function buildStaticWhatsAppMessage(order: {
   hasCustomization: boolean;
 }): string {
   const lines: string[] = [
-    'NOVO PEDIDO — LOJA DE ROUPAS',
+    'NOVO PEDIDO — ALVE’S STREET',
     '',
     'Olá! Gostaria de finalizar o seguinte pedido:',
     '',
@@ -186,10 +183,8 @@ function buildStaticWhatsAppMessage(order: {
   return lines.join('\n');
 }
 
-function buildStaticWhatsAppUrl(messageText: string): string {
-  return `https://api.whatsapp.com/send?phone=${STORE_WHATSAPP_PHONE}&text=${encodeURIComponent(
-    messageText
-  )}`;
+function buildStaticWhatsAppUrl(): string {
+  return DEFAULT_WHATSAPP_LINK;
 }
 
 function generateStaticOrderId(): string {
@@ -245,8 +240,8 @@ export async function fetchCapabilities(): Promise<ServerCapabilities> {
     // Fall back to static defaults when hosted without Node API
   }
   return {
-    whatsappApiConfigured: false,
-    fallbackLink: `https://api.whatsapp.com/send?phone=${STORE_WHATSAPP_PHONE}`,
+    whatsappMode: 'personal_link',
+    fallbackLink: DEFAULT_WHATSAPP_LINK,
     storageProvider: 'local_private',
     retentionDays: 90,
     maxUploadBytes: 10 * 1024 * 1024,
@@ -415,11 +410,9 @@ export async function upsertDraftOrder(payload: {
     lgpdConsentAt: nextLgpd ? activeSame?.lgpdConsentAt || now : null,
     status: 'Em personalização',
     printTransform: null,
-    whatsappMode: null,
-    whatsappMessageId: null,
-    whatsappMediaId: null,
+    whatsappMode: 'personal_link',
     whatsappMessageText: messageText,
-    waLinkUrl: buildStaticWhatsAppUrl(messageText),
+    waLinkUrl: buildStaticWhatsAppUrl(),
     originalViewUrl: null,
     originalDownloadUrl: null,
     previewViewUrl: null,
@@ -561,7 +554,7 @@ export async function finalizeOrder(
     totalAmount,
     hasCustomization: hasCustom,
   });
-  const waLinkUrl = buildStaticWhatsAppUrl(messageText);
+  const waLinkUrl = buildStaticWhatsAppUrl();
 
   const finalizedOrder: ServerOrder = {
     ...draft,
@@ -575,7 +568,7 @@ export async function finalizeOrder(
     lgpdConsent: true,
     lgpdConsentAt: draft.lgpdConsentAt || now,
     status: 'Aguardando finalização',
-    whatsappMode: 'wa_link_fallback',
+    whatsappMode: 'personal_link',
     whatsappMessageText: messageText,
     waLinkUrl,
     updatedAt: now,
@@ -590,11 +583,9 @@ export async function finalizeOrder(
     order: finalizedOrder,
     whatsappDispatch: {
       sent: false,
-      mode: 'wa_link_fallback',
+      mode: 'personal_link',
       messageText,
       waLinkUrl,
-      mediaId: null,
-      messageId: null,
       errorMessage: null,
     },
   };

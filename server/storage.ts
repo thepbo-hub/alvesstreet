@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { OrderRow } from './db.ts';
+import { isValidSupabaseSecretKey, isValidSupabaseUrl } from './env.ts';
 
 export const PRIVATE_STORAGE_DIR = path.resolve(
   process.cwd(),
@@ -23,12 +25,45 @@ export function getRetentionDays(): number {
   return Math.floor(raw);
 }
 
+interface SupabaseBackendConfig {
+  url: string;
+  secretKey: string;
+  bucket: string;
+}
+
+function getSupabaseBackendConfig(): SupabaseBackendConfig | null {
+  const url = process.env.SUPABASE_URL?.trim();
+  const secretKey = process.env.SUPABASE_SECRET_KEY?.trim();
+  const bucket = process.env.SUPABASE_STORAGE_BUCKET?.trim();
+
+  if (
+    !isValidSupabaseUrl(url) ||
+    !isValidSupabaseSecretKey(secretKey) ||
+    !bucket
+  ) {
+    return null;
+  }
+
+  return {
+    url: url!.replace(/\/+$/, ''),
+    secretKey: secretKey!,
+    bucket,
+  };
+}
+
+function buildSupabaseHeaders(
+  secretKey: string,
+  extra?: Record<string, string>
+): Record<string, string> {
+  return {
+    apikey: secretKey,
+    Authorization: `Bearer ${secretKey}`,
+    ...extra,
+  };
+}
+
 export function isSupabaseConfigured(): boolean {
-  return Boolean(
-    process.env.SUPABASE_URL?.trim() &&
-      process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() &&
-      process.env.SUPABASE_STORAGE_BUCKET?.trim()
-  );
+  return getSupabaseBackendConfig() !== null;
 }
 
 export type DetectedImageFormat = {
@@ -119,29 +154,24 @@ export async function saveOriginalPrintFile(params: {
   let storageProvider: 'local_private' | 'supabase_private' = 'local_private';
   let remotePath: string | null = null;
 
-  if (isSupabaseConfigured()) {
-    const supabaseUrl = process.env.SUPABASE_URL!.trim().replace(/\/+$/, '');
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!.trim();
-    const bucket = process.env.SUPABASE_STORAGE_BUCKET!.trim();
-
+  const supabase = getSupabaseBackendConfig();
+  if (supabase) {
     try {
       const uploadRes = await fetch(
-        `${supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${storageKey}`,
+        `${supabase.url}/storage/v1/object/${encodeURIComponent(supabase.bucket)}/${storageKey}`,
         {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${serviceKey}`,
-            apikey: serviceKey,
+          headers: buildSupabaseHeaders(supabase.secretKey, {
             'Content-Type': params.mimeType,
             'x-upsert': 'true',
-          },
+          }),
           body: new Uint8Array(params.buffer),
         }
       );
 
       if (uploadRes.ok) {
         storageProvider = 'supabase_private';
-        remotePath = `${bucket}/${storageKey}`;
+        remotePath = `${supabase.bucket}/${storageKey}`;
       }
     } catch {
       // Keep local private vault guaranteed even if Supabase network call is unavailable
@@ -191,25 +221,79 @@ export async function deleteStoredFile(
     // Ignore local cleanup failure
   }
 
-  if (remotePath && isSupabaseConfigured()) {
-    const supabaseUrl = process.env.SUPABASE_URL!.trim().replace(/\/+$/, '');
-    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!.trim();
-    const bucket = process.env.SUPABASE_STORAGE_BUCKET!.trim();
-
+  const supabase = getSupabaseBackendConfig();
+  if (remotePath && supabase) {
     try {
       await fetch(
-        `${supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${storageKey}`,
+        `${supabase.url}/storage/v1/object/${encodeURIComponent(supabase.bucket)}/${storageKey}`,
         {
           method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${serviceKey}`,
-            apikey: serviceKey,
-          },
+          headers: buildSupabaseHeaders(supabase.secretKey),
         }
       );
     } catch {
       // Best-effort remote deletion
     }
+  }
+}
+
+export async function syncOrderToSupabase(order: OrderRow): Promise<void> {
+  const supabase = getSupabaseBackendConfig();
+  if (!supabase) return;
+
+  try {
+    await fetch(`${supabase.url}/rest/v1/orders?on_conflict=id`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders(supabase.secretKey, {
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      }),
+      body: JSON.stringify({
+        id: order.id,
+        session_id: order.session_id,
+        customer_name: order.customer_name,
+        product_id: order.product_id,
+        product_slug: order.product_slug,
+        product_name: order.product_name,
+        color_name: order.color_name,
+        selected_size: order.selected_size,
+        quantity: order.quantity,
+        unit_price: order.unit_price,
+        customization_fee: order.customization_fee,
+        shipping_fee: order.shipping_fee,
+        total_amount: order.total_amount,
+        has_customization: Boolean(order.has_customization),
+        print_confirmed: Boolean(order.print_confirmed),
+        storage_path: order.storage_path,
+        lgpd_consent: Boolean(order.lgpd_consent),
+        lgpd_consent_at: order.lgpd_consent_at,
+        status: order.status,
+        whatsapp_mode: order.whatsapp_mode,
+        whatsapp_message_text: order.whatsapp_message_text,
+        created_at: order.created_at,
+        updated_at: order.updated_at,
+        finalized_at: order.finalized_at,
+      }),
+    });
+  } catch {
+    // Non-blocking: local SQLite remains guaranteed if remote table is absent
+  }
+}
+
+export async function deleteOrderFromSupabase(orderId: string): Promise<void> {
+  const supabase = getSupabaseBackendConfig();
+  if (!supabase) return;
+
+  try {
+    await fetch(
+      `${supabase.url}/rest/v1/orders?id=eq.${encodeURIComponent(orderId)}`,
+      {
+        method: 'DELETE',
+        headers: buildSupabaseHeaders(supabase.secretKey),
+      }
+    );
+  } catch {
+    // Best-effort cleanup
   }
 }
 
