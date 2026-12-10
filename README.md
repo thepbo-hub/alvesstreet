@@ -11,9 +11,7 @@ A loja utiliza exclusivamente o link pessoal do proprietário (sem WhatsApp Busi
 
 - `WHATSAPP_FALLBACK_LINK`: link oficial de atendimento no WhatsApp (`https://wa.link/iyy808`).
 
-O envio no cliente utiliza:
-1. **Compartilhamento nativo do navegador** (`navigator.share` / `navigator.canShare` com arquivos) para enviar a mensagem do pedido junto com a imagem original diretamente para o WhatsApp quando suportado pelo dispositivo.
-2. **Fluxo manual assistido** quando o navegador não suporta compartilhamento de arquivos: botão para baixar a imagem original, copiar a mensagem estruturada do pedido e abrir `https://wa.link/iyy808` para anexar manualmente.
+Ao fechar o pedido ou a sacola, o link é resolvido com segurança para abrir a conversa do WhatsApp já com a mensagem automática do pedido preenchida.
 
 ### Supabase (Opcional — Armazenamento de Imagens e Registro de Pedidos)
 Quando configuradas no backend, as variáveis abaixo ativam o armazenamento privado no Supabase Storage e o registro auxiliar de pedidos. Quando ausentes, o servidor utiliza SQLite e armazenamento local privado em `data/`.

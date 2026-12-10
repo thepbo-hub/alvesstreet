@@ -5,7 +5,10 @@ import {
   type SizeCode,
 } from '../data/products';
 
-import { DEFAULT_WHATSAPP_LINK } from '../utils/whatsappShare';
+import {
+  buildAutoMessageWhatsAppUrl,
+  DEFAULT_WHATSAPP_LINK,
+} from '../utils/whatsappShare';
 
 const SESSION_KEY = 'alves_street_session_id_v1';
 const STATIC_DRAFT_KEY = 'alves_street_static_draft_v1';
@@ -87,6 +90,7 @@ export interface ServerOrder {
 export interface ServerCapabilities {
   whatsappMode: 'personal_link';
   fallbackLink: string;
+  directMessageBaseUrl?: string;
   storageProvider: 'local_private' | 'supabase_private';
   retentionDays: number;
   maxUploadBytes: number;
@@ -183,8 +187,8 @@ function buildStaticWhatsAppMessage(order: {
   return lines.join('\n');
 }
 
-function buildStaticWhatsAppUrl(): string {
-  return DEFAULT_WHATSAPP_LINK;
+function buildStaticWhatsAppUrl(messageText: string): string {
+  return buildAutoMessageWhatsAppUrl(DEFAULT_WHATSAPP_LINK, messageText);
 }
 
 function generateStaticOrderId(): string {
@@ -412,7 +416,7 @@ export async function upsertDraftOrder(payload: {
     printTransform: null,
     whatsappMode: 'personal_link',
     whatsappMessageText: messageText,
-    waLinkUrl: buildStaticWhatsAppUrl(),
+    waLinkUrl: buildStaticWhatsAppUrl(messageText),
     originalViewUrl: null,
     originalDownloadUrl: null,
     previewViewUrl: null,
@@ -554,7 +558,7 @@ export async function finalizeOrder(
     totalAmount,
     hasCustomization: hasCustom,
   });
-  const waLinkUrl = buildStaticWhatsAppUrl();
+  const waLinkUrl = buildStaticWhatsAppUrl(messageText);
 
   const finalizedOrder: ServerOrder = {
     ...draft,

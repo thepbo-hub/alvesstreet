@@ -1,31 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
-import {
-  Check,
-  Copy,
-  Download,
-  ExternalLink,
-  Minus,
-  Plus,
-  Share2,
-  ShoppingBag,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { ExternalLink, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { formatCurrencyBRL } from '../data/products';
 import { useStore, type CartItem } from '../context/StoreContext';
 import { Modal } from './Modal';
 import { useToast } from './ToastProvider';
 import { prefersReducedMotion } from '../animations/gsapAnimations';
-import {
-  canShareFilesWithNavigator,
-  copyOrderMessageToClipboard,
-  loadImageAsFile,
-  resolveWhatsAppLink,
-  shareOrderViaNative,
-  triggerFileDownload,
-} from '../utils/whatsappShare';
+import { buildAutoMessageWhatsAppUrl } from '../utils/whatsappShare';
 
 function buildCartWhatsAppMessage(items: CartItem[], total: number): string {
   const lines: string[] = [
@@ -55,21 +37,6 @@ function buildCartWhatsAppMessage(items: CartItem[], total: number): string {
   return lines.join('\n');
 }
 
-interface PreparedBagImage {
-  url: string;
-  filename: string;
-  label: string;
-  file: File | null;
-}
-
-interface FinalizedBagDispatch {
-  messageText: string;
-  waLinkUrl: string;
-  images: PreparedBagImage[];
-  nativeShareAttempted: boolean;
-  nativeShareSupported: boolean;
-}
-
 export const CartDrawer: React.FC = () => {
   const {
     capabilities,
@@ -93,21 +60,11 @@ export const CartDrawer: React.FC = () => {
     null
   );
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
-  const [preloadedImages, setPreloadedImages] = useState<PreparedBagImage[]>([]);
-  const [finalizedBag, setFinalizedBag] =
-    useState<FinalizedBagDispatch | null>(null);
-  const [copiedMessage, setCopiedMessage] = useState(false);
-  const [downloadedAll, setDownloadedAll] = useState(false);
-
-  const safeWaUrl = resolveWhatsAppLink(capabilities?.fallbackLink);
 
   useEffect(() => {
     if (!cartOpen) {
       setItemPendingRemoval(null);
       setConfirmClearOpen(false);
-      setFinalizedBag(null);
-      setCopiedMessage(false);
-      setDownloadedAll(false);
       if (openerRef.current && typeof openerRef.current.focus === 'function') {
         openerRef.current.focus();
       }
@@ -136,53 +93,6 @@ export const CartDrawer: React.FC = () => {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [cartOpen, itemPendingRemoval, confirmClearOpen, setCartOpen]);
-
-  useEffect(() => {
-    if (!cartOpen || cartItems.length === 0) {
-      setPreloadedImages([]);
-      return;
-    }
-
-    let active = true;
-    const uniqueEntries = new Map<
-      string,
-      { url: string; filename: string; label: string }
-    >();
-
-    cartItems.forEach((item) => {
-      const targetUrl = item.customPrintDataUrl || item.previewImageUrl;
-      if (!targetUrl || uniqueEntries.has(targetUrl)) return;
-      uniqueEntries.set(targetUrl, {
-        url: targetUrl,
-        filename: `${item.slug}.png`,
-        label: `${item.name} (${item.colorName})`,
-      });
-    });
-
-    const entries = Array.from(uniqueEntries.values());
-    void Promise.all(
-      entries.map(async (entry) => ({
-        ...entry,
-        file: await loadImageAsFile(entry.url, entry.filename),
-      }))
-    ).then((loaded) => {
-      if (active) {
-        setPreloadedImages(loaded);
-      }
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [cartOpen, cartItems]);
-
-  const preloadedFiles = useMemo(
-    () =>
-      preloadedImages
-        .map((entry) => entry.file)
-        .filter((f): f is File => f !== null),
-    [preloadedImages]
-  );
 
   if (!cartOpen) return null;
 
@@ -217,84 +127,30 @@ export const CartDrawer: React.FC = () => {
     if (cartItems.length === 0) return;
 
     const messageText = buildCartWhatsAppMessage(cartItems, total);
-    const imagesSnapshot =
-      preloadedImages.length > 0
-        ? preloadedImages
-        : cartItems.map((item) => ({
-            url: item.customPrintDataUrl || item.previewImageUrl,
-            filename: `${item.slug}.png`,
-            label: `${item.name} (${item.colorName})`,
-            file: null,
-          }));
-    const filesSnapshot = preloadedFiles;
-    const canShare = canShareFilesWithNavigator(filesSnapshot, messageText);
+    const waUrl = buildAutoMessageWhatsAppUrl(
+      capabilities?.directMessageBaseUrl || capabilities?.fallbackLink,
+      messageText
+    );
 
-    let shareResult: 'shared' | 'aborted' | 'unsupported' = 'unsupported';
-    if (canShare) {
-      shareResult = await shareOrderViaNative({
-        title: "Pedido da Sacola — ALVE'S STREET",
-        text: messageText,
-        files: filesSnapshot,
-      });
-    }
+    const autoLink = document.createElement('a');
+    autoLink.href = waUrl;
+    autoLink.target = '_blank';
+    autoLink.rel = 'noopener noreferrer';
+    autoLink.style.display = 'none';
+    document.body.appendChild(autoLink);
+    autoLink.click();
+    document.body.removeChild(autoLink);
 
-    // Always clear the cart & active draft once finalized
     clearCart();
     if (activeDraft && activeDraft.status === 'Em personalização') {
       await discardDraftOrder(activeDraft.id);
     }
-
-    setFinalizedBag({
-      messageText,
-      waLinkUrl: safeWaUrl,
-      images: imagesSnapshot,
-      nativeShareAttempted: canShare,
-      nativeShareSupported: shareResult !== 'unsupported',
-    });
+    setCartOpen(false);
 
     toast.info(
-      shareResult === 'shared'
-        ? 'Pedido compartilhado e sacola limpa com sucesso.'
-        : 'Sacola finalizada e limpa. Conclua o envio pelo WhatsApp abaixo.',
+      'Compra fechada! A mensagem automática do pedido foi aberta no WhatsApp.',
       'Sacola'
     );
-  };
-
-  const handleShareFinalizedBagAgain = async () => {
-    if (!finalizedBag) return;
-    const files = finalizedBag.images
-      .map((img) => img.file)
-      .filter((f): f is File => f !== null);
-
-    const res = await shareOrderViaNative({
-      title: "Pedido da Sacola — ALVE'S STREET",
-      text: finalizedBag.messageText,
-      files,
-    });
-
-    if (res === 'unsupported') {
-      setFinalizedBag((prev) =>
-        prev ? { ...prev, nativeShareSupported: false } : prev
-      );
-    }
-  };
-
-  const handleDownloadBagImages = () => {
-    if (!finalizedBag) return;
-    finalizedBag.images.forEach((img) => {
-      triggerFileDownload(img.file, img.url, img.filename);
-    });
-    setDownloadedAll(true);
-    window.setTimeout(() => setDownloadedAll(false), 2400);
-  };
-
-  const handleCopyBagMessage = async () => {
-    if (!finalizedBag) return;
-    const ok = await copyOrderMessageToClipboard(finalizedBag.messageText);
-    if (ok) {
-      setCopiedMessage(true);
-      window.setTimeout(() => setCopiedMessage(false), 2400);
-    }
   };
 
   return (
@@ -319,12 +175,12 @@ export const CartDrawer: React.FC = () => {
                 id="cart-drawer-heading"
                 className="font-display text-2xl font-bold tracking-tight text-[#F5F5F5]"
               >
-                {finalizedBag ? 'Pedido Preparado' : `Sacola (${totalItemsCount})`}
+                Sacola ({totalItemsCount})
               </h2>
             </div>
 
             <div className="flex items-center gap-2">
-              {!finalizedBag && cartItems.length > 0 && (
+              {cartItems.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setConfirmClearOpen(true)}
@@ -351,102 +207,7 @@ export const CartDrawer: React.FC = () => {
             data-lenis-prevent="true"
             className="flex-1 overflow-y-auto overscroll-contain px-6 py-5"
           >
-            {finalizedBag ? (
-              <div className="space-y-5">
-                <div className="border border-[#202020] bg-[#111111] p-4 text-xs">
-                  <p className="font-semibold text-[#F5F5F5]">
-                    {finalizedBag.nativeShareSupported
-                      ? 'Compartilhe o pedido e as imagens pelo WhatsApp'
-                      : 'Baixe a imagem e anexe manualmente no WhatsApp'}
-                  </p>
-                  <p className="mt-1.5 leading-relaxed text-[#858585]">
-                    {finalizedBag.nativeShareSupported
-                      ? 'Os itens da sacola já foram limpos. Use o compartilhamento nativo para enviar a mensagem e a foto juntos, ou baixe a imagem manualmente.'
-                      : 'Seu navegador não suporta envio direto de arquivos pelo compartilhamento nativo. Baixe a imagem abaixo, copie a mensagem e anexe a foto ao abrir o WhatsApp.'}
-                  </p>
-                </div>
-
-                {finalizedBag.nativeShareSupported && (
-                  <button
-                    type="button"
-                    onClick={() => void handleShareFinalizedBagAgain()}
-                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 border border-[#F5F5F5] bg-[#F5F5F5] px-4 py-3 text-xs font-semibold tracking-wide text-[#080808] uppercase transition-colors hover:bg-transparent hover:text-[#F5F5F5]"
-                  >
-                    <Share2 className="h-4 w-4" aria-hidden="true" />
-                    <span>Compartilhar mensagem e imagem</span>
-                  </button>
-                )}
-
-                <div className="space-y-2">
-                  <button
-                    type="button"
-                    onClick={handleDownloadBagImages}
-                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 border border-[#202020] bg-[#111111] px-4 py-2 text-xs font-medium text-[#F5F5F5] transition-colors hover:border-[#858585]"
-                  >
-                    {downloadedAll ? (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>
-                      {downloadedAll
-                        ? 'Imagem baixada!'
-                        : finalizedBag.images.length > 1
-                          ? '1. Baixar imagens das peças'
-                          : '1. Baixar imagem original'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyBagMessage()}
-                    className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 border border-[#202020] bg-[#111111] px-4 py-2 text-xs font-medium text-[#F5F5F5] transition-colors hover:border-[#858585]"
-                  >
-                    {copiedMessage ? (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                    <span>
-                      {copiedMessage
-                        ? 'Mensagem copiada!'
-                        : '2. Copiar mensagem do pedido'}
-                    </span>
-                  </button>
-
-                  <a
-                    href={finalizedBag.waLinkUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 border px-4 py-3 text-xs font-semibold tracking-wide uppercase transition-colors ${
-                      finalizedBag.nativeShareSupported
-                        ? 'border-[#202020] bg-[#111111] text-[#F5F5F5] hover:border-[#858585]'
-                        : 'border-[#F5F5F5] bg-[#F5F5F5] text-[#080808] hover:bg-transparent hover:text-[#F5F5F5]'
-                    }`}
-                  >
-                    <span>3. Abrir WhatsApp e anexar imagem</span>
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                </div>
-
-                <details className="border border-[#202020] bg-[#111111] text-xs">
-                  <summary className="cursor-pointer px-3.5 py-2.5 font-medium text-[#858585] hover:text-[#F5F5F5]">
-                    Ver mensagem preparada da sacola
-                  </summary>
-                  <pre className="font-mono-tabular max-h-48 overflow-y-auto border-t border-[#202020] p-3.5 text-[11px] leading-relaxed whitespace-pre-wrap text-[#F5F5F5]/90">
-                    {finalizedBag.messageText}
-                  </pre>
-                </details>
-
-                <button
-                  type="button"
-                  onClick={() => setCartOpen(false)}
-                  className="min-h-[42px] w-full border border-[#202020] bg-transparent px-4 py-2 text-xs font-medium text-[#858585] transition-colors hover:border-[#858585] hover:text-[#F5F5F5]"
-                >
-                  Fechar sacola
-                </button>
-              </div>
-            ) : cartItems.length === 0 ? (
+            {cartItems.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-center">
                 <p className="text-sm text-[#858585]">Sua sacola está vazia.</p>
                 <p className="mt-1 max-w-xs text-xs text-[#858585]/80">
@@ -549,7 +310,7 @@ export const CartDrawer: React.FC = () => {
           </div>
 
           {/* Footer */}
-          {!finalizedBag && cartItems.length > 0 && (
+          {cartItems.length > 0 && (
             <div className="border-t border-[#202020] bg-[#111111] px-6 py-5">
               <div className="space-y-2 text-xs">
                 <div className="flex items-center justify-between text-[#858585]">
@@ -576,7 +337,7 @@ export const CartDrawer: React.FC = () => {
                   onClick={() => void handleFinalizeCartWhatsApp()}
                   className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 border border-[#F5F5F5] bg-[#F5F5F5] px-4 py-3 text-xs font-semibold tracking-wide text-[#080808] uppercase transition-colors hover:bg-transparent hover:text-[#F5F5F5]"
                 >
-                  <span>Finalizar sacola pelo WhatsApp</span>
+                  <span>Fechar compra por WhatsApp</span>
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
                 <button

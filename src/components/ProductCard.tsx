@@ -227,6 +227,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     <article data-catalog-item className="group flex flex-col">
       <div
         ref={stageRef}
+        data-catalog-frame
         onPointerEnter={(e) => {
           animateToIsolated(true);
           updateCursorInteraction(e.clientX, e.clientY, true);
@@ -249,6 +250,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           ref={tiltLayerRef}
           className="pointer-events-none relative z-10 flex h-full w-full items-center justify-center p-4 will-change-transform sm:p-5"
         >
+          <div
+            data-catalog-parallax
+            className="relative flex h-full w-full items-center justify-center will-change-transform"
+          >
+            <div
+              data-catalog-photo
+              className="relative flex h-full w-full items-center justify-center will-change-transform"
+            >
           <img
             ref={modelImgRef}
             src={modelSrc}
@@ -277,6 +286,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             style={{ opacity: 0 }}
             className="pointer-events-none absolute inset-0 m-auto h-[82%] w-[82%] object-contain object-center drop-shadow-[0_24px_30px_rgba(0,0,0,0.72)] will-change-transform"
           />
+            </div>
+          </div>
         </div>
 
         <div
@@ -298,7 +309,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           className="absolute inset-0 z-10 cursor-pointer bg-transparent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#F5F5F5]"
         />
 
-        <div className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between gap-2">
+        <div
+          data-catalog-copy
+          className="pointer-events-none absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between gap-2"
+        >
           <span className="font-mono-tabular text-xs text-[#858585]">
             {product.indexLabel}
           </span>
@@ -311,6 +325,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
         <button
           type="button"
+          data-catalog-copy
           onClick={handleToggleMobileView}
           aria-label={`Alternar vista da ${product.name} ${product.colorName}`}
           className="absolute right-3 bottom-3 z-20 inline-flex min-h-[34px] items-center gap-1.5 border border-[#202020] bg-[#080808]/90 px-2.5 py-1 text-[11px] font-medium text-[#F5F5F5] transition-colors hover:border-[#858585] lg:hidden"
@@ -322,7 +337,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
       {/* Uniformly Aligned Editorial Product Meta */}
       <div className="mt-4 border-t border-[#202020] pt-3.5">
-        <div className="flex items-center justify-between gap-3">
+        <div
+          data-catalog-copy
+          className="flex items-center justify-between gap-3"
+        >
           <div className="flex min-w-0 items-center gap-2 text-xs leading-4 text-[#858585]">
             <span
               className="h-2.5 w-2.5 shrink-0 rounded-full border border-white/25"
@@ -339,7 +357,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           </span>
         </div>
 
-        <div className="mt-2 flex items-baseline justify-between gap-3">
+        <div
+          data-catalog-copy
+          className="mt-2 flex items-baseline justify-between gap-3"
+        >
           <h3 className="font-display min-w-0 truncate text-xl font-bold leading-none tracking-tight text-[#F5F5F5]">
             <button
               type="button"

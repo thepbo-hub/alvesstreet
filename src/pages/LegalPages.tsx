@@ -100,7 +100,7 @@ export const PrivacyPolicyPage: React.FC = () => (
         </li>
         <li>
           <strong className="text-[#F5F5F5]">WhatsApp pessoal da loja (wa.link/iyy808):</strong>{' '}
-          encaminhamento dos dados do pedido e atendimento comercial direto ao cliente via compartilhamento nativo do navegador ou link direto.
+          encaminhamento dos dados do pedido com mensagem automática e atendimento comercial direto ao cliente.
         </li>
         <li>
           <strong className="text-[#F5F5F5]">Imagens e fontes tipográficas:</strong>{' '}

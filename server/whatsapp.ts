@@ -7,6 +7,10 @@ export interface WhatsAppConfigStatus {
   fallbackLink: string;
 }
 
+let cachedResolvedTarget: { sourceLink: string; targetUrl: string; cachedAt: number } | null =
+  null;
+const TARGET_CACHE_TTL_MS = 1000 * 60 * 30; // 30 minutes
+
 export function getWhatsAppConfigStatus(): WhatsAppConfigStatus {
   const fallbackLink = resolveSafeWhatsAppLink(
     process.env.WHATSAPP_FALLBACK_LINK
@@ -18,8 +22,82 @@ export function getWhatsAppConfigStatus(): WhatsAppConfigStatus {
   };
 }
 
-export function buildWhatsAppDirectUrl(): string {
-  return getWhatsAppConfigStatus().fallbackLink;
+export async function resolveWhatsAppTargetBaseUrl(): Promise<string> {
+  const { fallbackLink } = getWhatsAppConfigStatus();
+  const now = Date.now();
+
+  if (
+    cachedResolvedTarget &&
+    cachedResolvedTarget.sourceLink === fallbackLink &&
+    now - cachedResolvedTarget.cachedAt < TARGET_CACHE_TTL_MS
+  ) {
+    return cachedResolvedTarget.targetUrl;
+  }
+
+  try {
+    const parsed = new URL(fallbackLink);
+    if (
+      parsed.hostname.includes('api.whatsapp.com') ||
+      parsed.hostname.includes('wa.me')
+    ) {
+      cachedResolvedTarget = {
+        sourceLink: fallbackLink,
+        targetUrl: fallbackLink,
+        cachedAt: now,
+      };
+      return fallbackLink;
+    }
+
+    const res = await fetch(fallbackLink, {
+      method: 'HEAD',
+      redirect: 'manual',
+    });
+    const location = res.headers.get('location');
+    if (location) {
+      const resolved = new URL(location, fallbackLink);
+      if (
+        (resolved.protocol === 'https:' || resolved.protocol === 'http:') &&
+        (resolved.hostname.includes('whatsapp.com') ||
+          resolved.hostname.includes('wa.me'))
+      ) {
+        const targetUrl = resolved.toString();
+        cachedResolvedTarget = {
+          sourceLink: fallbackLink,
+          targetUrl,
+          cachedAt: now,
+        };
+        return targetUrl;
+      }
+    }
+  } catch {
+    // Fall back safely to configured WHATSAPP_FALLBACK_LINK
+  }
+
+  return fallbackLink;
+}
+
+export async function buildWhatsAppDirectUrl(
+  messageText?: string
+): Promise<string> {
+  const baseUrl = await resolveWhatsAppTargetBaseUrl();
+  if (!messageText || !messageText.trim()) {
+    return baseUrl;
+  }
+
+  try {
+    const parsed = new URL(baseUrl);
+    if (
+      parsed.hostname.includes('whatsapp.com') ||
+      parsed.hostname.includes('wa.me')
+    ) {
+      parsed.searchParams.set('text', messageText);
+      return parsed.toString();
+    }
+  } catch {
+    // Keep baseUrl if URL parsing fails
+  }
+
+  return baseUrl;
 }
 
 export function buildWhatsAppOrderMessage(order: OrderRow): string {
@@ -85,14 +163,14 @@ export interface WhatsAppDispatchResult {
 export async function dispatchOrderToWhatsApp(params: {
   order: OrderRow;
 }): Promise<WhatsAppDispatchResult> {
-  const { fallbackLink } = getWhatsAppConfigStatus();
   const messageText = buildWhatsAppOrderMessage(params.order);
+  const waLinkUrl = await buildWhatsAppDirectUrl(messageText);
 
   return {
     sent: false,
     mode: 'personal_link',
     messageText,
-    waLinkUrl: fallbackLink,
+    waLinkUrl,
     errorMessage: null,
   };
 }

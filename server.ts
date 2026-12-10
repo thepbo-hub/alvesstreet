@@ -43,6 +43,7 @@ import {
   buildWhatsAppOrderMessage,
   dispatchOrderToWhatsApp,
   getWhatsAppConfigStatus,
+  resolveWhatsAppTargetBaseUrl,
 } from './server/whatsapp.ts';
 
 dotenv.config();
@@ -147,7 +148,7 @@ function generateOrderId(): string {
   return `AS-${y}${m}${day}-${rand}`;
 }
 
-function serializeOrder(order: OrderRow) {
+async function serializeOrder(order: OrderRow) {
   const fileRow = order.original_file_id
     ? getFileById(order.original_file_id)
     : null;
@@ -184,7 +185,7 @@ function serializeOrder(order: OrderRow) {
 
   const messageText =
     order.whatsapp_message_text || buildWhatsAppOrderMessage(order);
-  const waLinkUrl = buildWhatsAppDirectUrl();
+  const waLinkUrl = await buildWhatsAppDirectUrl(messageText);
 
   return {
     id: order.id,
@@ -296,11 +297,13 @@ async function createApp() {
     res.json({ ok: true, timestamp: new Date().toISOString() });
   });
 
-  app.get('/api/config/capabilities', (_req: Request, res: Response) => {
+  app.get('/api/config/capabilities', async (_req: Request, res: Response) => {
     const waStatus = getWhatsAppConfigStatus();
+    const directMessageBaseUrl = await resolveWhatsAppTargetBaseUrl();
     res.json({
       whatsappMode: waStatus.mode,
       fallbackLink: waStatus.fallbackLink,
+      directMessageBaseUrl,
       storageProvider: isSupabaseConfigured()
         ? 'supabase_private'
         : 'local_private',
@@ -310,7 +313,7 @@ async function createApp() {
     });
   });
 
-  app.get('/api/orders/session', (req: Request, res: Response) => {
+  app.get('/api/orders/session', async (req: Request, res: Response) => {
     const sessionId = getSessionId(req);
     if (!sessionId) {
       res.status(400).json({ error: 'Sessão inválida ou ausente.' });
@@ -318,10 +321,10 @@ async function createApp() {
     }
 
     const activeDraft = getActiveDraftForSession(sessionId);
-    const orders = listSessionOrders(sessionId).map(serializeOrder);
+    const orders = await Promise.all(listSessionOrders(sessionId).map(serializeOrder));
 
     res.json({
-      activeDraft: activeDraft ? serializeOrder(activeDraft) : null,
+      activeDraft: activeDraft ? await serializeOrder(activeDraft) : null,
       orders,
     });
   });
@@ -363,7 +366,7 @@ async function createApp() {
         code: 'COLOR_LOCKED',
         error:
           'Já existe uma configuração ativa para outra cor. Confirme uma nova seleção no catálogo antes de trocar.',
-        activeDraft: serializeOrder(existingDraft),
+        activeDraft: await serializeOrder(existingDraft),
       });
       return;
     }
@@ -484,7 +487,7 @@ async function createApp() {
       );
 
       const updated = getOrderById(activeSameColorDraft.id)!;
-      res.json({ order: serializeOrder(updated) });
+      res.json({ order: await serializeOrder(updated) });
       return;
     }
 
@@ -526,10 +529,10 @@ async function createApp() {
     });
 
     const created = getOrderById(orderId)!;
-    res.status(201).json({ order: serializeOrder(created) });
+    res.status(201).json({ order: await serializeOrder(created) });
   });
 
-  app.get('/api/orders/:orderId', (req: Request, res: Response) => {
+  app.get('/api/orders/:orderId', async (req: Request, res: Response) => {
     const sessionId = getSessionId(req);
     if (!sessionId) {
       res.status(400).json({ error: 'Sessão inválida ou ausente.' });
@@ -548,7 +551,7 @@ async function createApp() {
       return;
     }
 
-    res.json({ order: serializeOrder(order) });
+    res.json({ order: await serializeOrder(order) });
   });
 
   app.delete('/api/orders/:orderId', async (req: Request, res: Response) => {
@@ -720,11 +723,11 @@ async function createApp() {
       });
 
       const updated = getOrderById(order.id)!;
-      res.status(201).json({ order: serializeOrder(updated) });
+      res.status(201).json({ order: await serializeOrder(updated) });
     }
   );
 
-  app.post('/api/orders/:orderId/preview', (req: Request, res: Response) => {
+  app.post('/api/orders/:orderId/preview', async (req: Request, res: Response) => {
     const sessionId = getSessionId(req);
     if (!sessionId) {
       res.status(400).json({ error: 'Sessão inválida ou ausente.' });
@@ -762,7 +765,7 @@ async function createApp() {
     );
 
     const updated = getOrderById(order.id)!;
-    res.json({ order: serializeOrder(updated) });
+    res.json({ order: await serializeOrder(updated) });
   });
 
   app.delete('/api/orders/:orderId/file', async (req: Request, res: Response) => {
@@ -823,7 +826,7 @@ async function createApp() {
     });
 
     const updated = getOrderById(order.id)!;
-    res.json({ order: serializeOrder(updated) });
+    res.json({ order: await serializeOrder(updated) });
   });
 
   app.post('/api/orders/:orderId/finalize', async (req: Request, res: Response) => {
@@ -864,14 +867,15 @@ async function createApp() {
         res.status(403).json({ error: 'Tentativa pertence a outra sessão.' });
         return;
       }
+      const serializedAttempt = await serializeOrder(existingByAttempt);
       res.json({
         deduplicated: true,
-        order: serializeOrder(existingByAttempt),
+        order: serializedAttempt,
         whatsappDispatch: {
           sent: false,
           mode: 'personal_link',
-          messageText: existingByAttempt.whatsapp_message_text || '',
-          waLinkUrl: serializeOrder(existingByAttempt).waLinkUrl,
+          messageText: serializedAttempt.whatsappMessageText,
+          waLinkUrl: serializedAttempt.waLinkUrl,
           errorMessage: null,
         },
       });
@@ -883,14 +887,15 @@ async function createApp() {
       order.status === 'Enviado para atendimento' ||
       order.status === 'Confirmado pela loja'
     ) {
+      const serializedExisting = await serializeOrder(order);
       res.json({
         deduplicated: true,
-        order: serializeOrder(order),
+        order: serializedExisting,
         whatsappDispatch: {
           sent: false,
           mode: 'personal_link',
-          messageText: order.whatsapp_message_text || '',
-          waLinkUrl: serializeOrder(order).waLinkUrl,
+          messageText: serializedExisting.whatsappMessageText,
+          waLinkUrl: serializedExisting.waLinkUrl,
           errorMessage: null,
         },
       });
@@ -1018,7 +1023,7 @@ async function createApp() {
 
     const finalOrder = getOrderById(order.id)!;
     await syncOrderToSupabase(finalOrder);
-    const serializedFinalOrder = serializeOrder(finalOrder);
+    const serializedFinalOrder = await serializeOrder(finalOrder);
 
     // Once finalized, permanently remove everything tied to this order from storage and database
     if (finalOrder.original_file_id) {

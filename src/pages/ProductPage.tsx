@@ -313,6 +313,7 @@ export const ProductPage: React.FC = () => {
                 order={showingFinalizedSummary.order}
                 dispatch={showingFinalizedSummary.whatsappDispatch}
                 deduplicated={showingFinalizedSummary.deduplicated}
+                directMessageBaseUrl={capabilities?.directMessageBaseUrl}
                 fallbackLink={capabilities?.fallbackLink}
                 onStartNewOrder={() => {
                   clearLastFinalized();
